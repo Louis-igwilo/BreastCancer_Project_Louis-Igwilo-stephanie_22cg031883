@@ -5,41 +5,34 @@ import os
 
 app = Flask(__name__)
 
-# Absolute Path Fix for Render
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Load the saved model and scaler
+model_path = os.path.join('model', 'breast_cancer_model.pkl')
+scaler_path = os.path.join('model', 'scaler.pkl')
 
-# Ensure these files exist in your 'model' folder!
-model = joblib.load(os.path.join(BASE_DIR, 'model', 'breast_cancer_model.pkl'))
-scaler = joblib.load(os.path.join(BASE_DIR, 'model', 'scaler.pkl'))
-classes = joblib.load(os.path.join(BASE_DIR, 'model', 'classes.pkl'))
+model = joblib.load(model_path)
+scaler = joblib.load(scaler_path)
 
 @app.route('/')
-def index():
+def home():
     return render_template('index.html')
 
 @app.route('/predict', methods=['POST'])
 def predict():
     try:
-        # Get inputs from form
-        # Note: These names 'radius', 'texture', etc., must match the 'name' attribute in index.html
-        input_data = [
-            float(request.form['radius']),
-            float(request.form['texture']),
-            float(request.form['perimeter']),
-            float(request.form['area']),
-            float(request.form['smoothness'])
-        ]
+        # Collect input features from the form
+        feature_values = [float(x) for x in request.form.values()]
+        final_features = np.array(feature_values).reshape(1, -1)
         
-        # Scale the input
-        input_scaled = scaler.transform([input_data])
+        # Apply the same scaling used during training
+        scaled_features = scaler.transform(final_features)
         
-        # Predict
-        prediction = model.predict(input_scaled)[0]
-        result = classes[prediction]
+        # Get prediction
+        prediction = model.predict(scaled_features)
+        output = "Malignant" if prediction[0] == 0 else "Benign"
         
-        return render_template('index.html', prediction_text=f'Tumor is: {result}')
+        return render_template('index.html', prediction_text=f'Result: {output}')
     except Exception as e:
-        return render_template('index.html', prediction_text=f"Error: {str(e)}")
+        return render_template('index.html', prediction_text=f'Error: {str(e)}')
 
 if __name__ == "__main__":
     app.run(debug=True)
